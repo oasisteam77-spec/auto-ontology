@@ -1,0 +1,128 @@
+@prefix ex: <http://example.org/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:TeamTaskManagementOntology a owl:Ontology ;
+    owl:imports ex:CoreOntology ;
+    rdfs:label "Team Task Management Ontology"@en ;
+    rdfs:label "팀 업무 관리 온톨로지"@ko ;
+    rdfs:comment "팀 내 업무(Task)와 담당자(Member)의 구조, 관계 및 제약 조건을 정의하는 도메인 온톨로지"@ko .
+
+# =============================================================================
+# Classes (핵심 엔티티)
+# =============================================================================
+
+ex:Member a owl:Class ;
+    rdfs:subClassOf ex:Entity ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:name ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onDataRange xsd:string ] ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:email ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onDataRange xsd:string ] ;
+    rdfs:label "Member"@en ;
+    rdfs:label "담당자"@ko ;
+    rdfs:comment "팀 내에서 업무를 배정받아 수행하는 담당자"@ko .
+
+ex:TaskStatus a owl:Class ;
+    rdfs:subClassOf ex:Entity ;
+    owl:equivalentClass [
+        a owl:Class ;
+        owl:oneOf ( ex:PENDING ex:IN_PROGRESS ex:COMPLETED )
+    ] ;
+    rdfs:label "TaskStatus"@en ;
+    rdfs:label "업무 상태"@ko ;
+    rdfs:comment "업무의 진행 상태를 나타내는 열거형 값 객체(대기, 진행중, 완료)"@ko .
+
+ex:Task a owl:Class ;
+    rdfs:subClassOf ex:Entity ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:title ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onDataRange xsd:string ] ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:status ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onClass ex:TaskStatus ] ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:assignedTo ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onClass ex:Member ] ,
+        [ a owl:Restriction ;
+          owl:onProperty ex:assignee ;
+          owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+          owl:onClass ex:Member ] ;
+    rdfs:label "Task"@en ;
+    rdfs:label "업무"@ko ;
+    rdfs:comment "팀 내에서 관리되고 추적되는 개별 업무 항목"@ko .
+
+# =============================================================================
+# Enumerated Individuals (TaskStatus 값 객체)
+# =============================================================================
+
+ex:PENDING a owl:NamedIndividual , ex:TaskStatus ;
+    rdfs:label "대기"@ko ;
+    rdfs:label "Pending"@en ;
+    rdfs:comment "업무의 기본 상태 (대기)"@ko .
+
+ex:IN_PROGRESS a owl:NamedIndividual , ex:TaskStatus ;
+    rdfs:label "진행중"@ko ;
+    rdfs:label "In Progress"@en ;
+    rdfs:comment "업무가 진행 중인 상태"@ko .
+
+ex:COMPLETED a owl:NamedIndividual , ex:TaskStatus ;
+    rdfs:label "완료"@ko ;
+    rdfs:label "Completed"@en ;
+    rdfs:comment "업무가 완료된 상태"@ko .
+
+[] a owl:AllDifferent ;
+    owl:distinctMembers ( ex:PENDING ex:IN_PROGRESS ex:COMPLETED ) .
+
+# =============================================================================
+# Object Properties (관계)
+# =============================================================================
+
+ex:assignedTo a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Task ;
+    rdfs:range ex:Member ;
+    rdfs:label "assignedTo"@en ;
+    rdfs:comment "N:1 관계. 하나의 업무(Task)는 반드시 한 명의 담당자(Member)에게 배정됨"@ko .
+
+ex:assignee a owl:ObjectProperty , owl:FunctionalProperty ;
+    owl:equivalentProperty ex:assignedTo ;
+    rdfs:domain ex:Task ;
+    rdfs:range ex:Member ;
+    rdfs:label "assignee"@en ;
+    rdfs:comment "업무(Task)에 배정된 담당자(Member) 속성 (필수)"@ko .
+
+ex:status a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Task ;
+    rdfs:range ex:TaskStatus ;
+    rdfs:label "status"@en ;
+    rdfs:comment "업무의 진행 상태 (TaskStatus: 대기 / 진행중 / 완료, 필수, 기본값 대기)"@ko .
+
+# =============================================================================
+# Datatype Properties (속성)
+# =============================================================================
+
+ex:name a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Member ;
+    rdfs:range xsd:string ;
+    rdfs:label "name"@en ;
+    rdfs:comment "담당자 이름 (str, 필수, 공백 또는 빈 문자열 불가)"@ko .
+
+ex:email a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Member ;
+    rdfs:range xsd:string ;
+    rdfs:label "email"@en ;
+    rdfs:comment "담당자 이메일 (str, 필수, 유효한 이메일 형식)"@ko .
+
+ex:title a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Task ;
+    rdfs:range xsd:string ;
+    rdfs:label "title"@en ;
+    rdfs:comment "업무 제목 (str, 필수, 공백 또는 빈 문자열 불가)"@ko .
