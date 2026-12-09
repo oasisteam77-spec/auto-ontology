@@ -1,38 +1,49 @@
-# Current Task: 팀 업무 관리 도메인 데이터 모델 구현
+# Current Task: 매일 아침 사과 이미지 자동 생성 및 저장 자동화 파이프라인 구축
 
 ## Ontology SSOT Reference
 - `ontology/core.ttl`
-- `ontology/domains/task.ttl`
+- `ontology/domains/daily-apple-image.ttl`
 
 > 구현 시 반드시 `CLAUDE.md`의 SSOT 원칙을 준수하여 위 온톨로지 파일의 클래스명·속성명·관계명을 토씨 하나 틀리지 않고 그대로 사용한다.
 
 ## 1. 목표 (Objective)
-- 팀 내 업무(`Task`)와 담당자(`Member`)를 관리하기 위한 도메인 모델을 정의하고, 이를 Python 데이터 모델(`src/models/task.py`)로 구현한다.
+- 매일 오전 8시에 사과 이미지를 자동으로 생성하여 macOS 로컬 다운로드 폴더(`/Users/han/Downloads`)에 저장하는 무인 스케줄링 자동화 파이프라인을 구축한다.
 
 ## 2. 온톨로지 식별자 매핑 (SSOT)
 - **Classes**
-  - `ex:Member` -> `Member`: 팀 내에서 업무를 배정받아 수행하는 담당자
-  - `ex:Task` -> `Task`: 팀 내에서 관리 및 추적해야 하는 개별 업무 항목
-  - `ex:TaskStatus` -> `TaskStatus`: 업무의 진행 상태를 나타내는 열거형(Enum) 개념 (`ex:PENDING`="대기", `ex:IN_PROGRESS`="진행중", `ex:COMPLETED`="완료")
-- **Relations & Properties**
-  - `Task --(ex:assignedTo)--> Member`: N:1 관계, 하나의 업무는 한 명의 담당자에게 배정됨
-  - `Member.name` (`ex:name`): `str` (필수, 공백 불가)
-  - `Member.email` (`ex:email`): `str` (필수, 유효한 이메일 형식, 고유값 - `owl:hasKey`)
-  - `Task.title` (`ex:title`): `str` (필수, 공백 불가)
-  - `Task.status` (`ex:status`): `TaskStatus` (필수, `대기` / `진행중` / `완료` 중 하나, 기본값 `대기`)
-  - `Task.assignee` (`ex:assignee`, equivalent to `ex:assignedTo`): `Member` (필수, 배정된 담당자 객체 참조)
+  - `ex:ScheduleTrigger` -> `ScheduleTrigger`: macOS 환경에서 매일 지정된 시각(08:00)에 작업을 실행하는 스케줄러 설정(`launchd` 우선)
+  - `ex:ImageGenerator` -> `ImageGenerator`: 사과 이미지를 생성하는 실행 모듈(로컬 그래픽 렌더링 또는 이미지 생성 API 호출)
+  - `ex:AppleImage` -> `AppleImage`: 생성되어 파일 시스템에 저장되는 결과 이미지 파일
+  - `ex:StorageDirectory` -> `StorageDirectory`: 생성된 이미지가 저장되는 대상 로컬 디렉토리(`/Users/han/Downloads`)
+- **Relations**
+  - `ScheduleTrigger --(ex:triggers)--> ImageGenerator`
+  - `ImageGenerator --(ex:produces)--> AppleImage`
+  - `AppleImage --(ex:savedTo)--> StorageDirectory`
+- **Properties**
+  - `ScheduleTrigger.scheduleTime` (`ex:scheduleTime`): `dict` (매일 08:00 실행, `{"Hour": 8, "Minute": 0}`)
+  - `ImageGenerator.promptOrSpec` (`ex:promptOrSpec`): `str` (사과 이미지 생성 기준 프롬프트 또는 렌더링 파라미터)
+  - `AppleImage.fileName` (`ex:fileName`): `str` (중복 방지를 위한 날짜 포함 파일명, 예: `apple_YYYYMMDD.png`)
+  - `AppleImage.format` (`ex:format`): `str` (`png` 또는 `jpg`, 기본값 `png`)
+  - `StorageDirectory.path` (`ex:path`): `str` (고정 절대 경로 `/Users/han/Downloads`)
 
 ## 3. 비즈니스 규칙 (Constraints)
-- 모든 `Task`는 반드시 한 명의 `Member`에게 배정되어야 한다.
-- `Task.status`는 정의된 3가지 상태(`대기`, `진행중`, `완료`) 외의 값을 가질 수 없다.
-- `Member.name`과 `Task.title`은 빈 문자열(또는 공백)일 수 없으며, `Member.email`은 올바른 이메일 형식을 준수해야 한다.
-- `Member.email`은 고유값이어야 한다.
+- 작업은 매일 오전 8시 00분(로컬 시스템 시간 기준)에 사용자 개입 없이 자동 실행되어야 한다.
+- 저장 경로는 반드시 `/Users/han/Downloads`여야 하며, 해당 디렉토리에 쓰기 권한이 보장되어야 한다.
+- 매일 생성되는 이미지가 이전 파일을 덮어쓰지 않도록 파일명에 실행 날짜(`YYYYMMDD`)를 포함해야 한다.
+- 이미지 생성 또는 파일 저장 실패 시 원인 파악을 위해 오류 내용을 로그 파일(`logs/apple_generator.log`)에 기록해야 한다.
+- macOS 절전 모드 해제 이후에도 누락 없이 안정적으로 실행되도록 `cron` 대신 `launchd`(`LaunchAgents`) 구성을 우선 적용한다.
 
 ## 4. 실행 과제 (Actionable Tasks)
-- [ ] `TaskStatus` Enum, `Member` 및 `Task` Python 데이터 모델 클래스 정의 (`dataclass` 또는 `Pydantic` 모델 활용)
-- [ ] 속성 타입 힌팅 및 기본 유효성 검증 로직(필수값, 공백 불가, 이메일 형식, 상태값 제한 등) 구현
-- [ ] 생성할 파일 경로: `src/models/task.py`
+- [ ] 사과 이미지를 생성하고 `/Users/han/Downloads/apple_YYYYMMDD.png` 경로에 저장하는 스크립트 구현 (`scripts/generate_apple_image.py`)
+  - 온톨로지 SSOT 식별자(`ScheduleTrigger`, `ImageGenerator`, `AppleImage`, `StorageDirectory`, `triggers`, `produces`, `savedTo`, `scheduleTime`, `promptOrSpec`, `fileName`, `format`, `path`)를 코드에 정확히 반영할 것
+  - 외부 API 키 없이도 안정적으로 동작하도록 로컬 그래픽 렌더링(예: Pillow/matplotlib/순수 Python PNG 생성 등 실행 환경에 맞는 방식)을 통해 실제 시각적 사과 이미지를 생성하여 저장할 것
+- [ ] 실행 성공 및 오류 내역을 기록하는 로깅 로직 추가 (`logs/apple_generator.log`)
+- [ ] 매일 오전 8시에 스크립트를 실행하도록 macOS `launchd` 설정 파일 작성 (`~/Library/LaunchAgents/com.han.daily.apple.plist`)
+  - `StartCalendarInterval`에 `Hour: 8`, `Minute: 0` 설정
+- [ ] `launchctl`로 스케줄러 등록 및 수동 테스트를 통해 `/Users/han/Downloads` 내 이미지 파일 정상 저장 검증
 
 ## 5. 완료 기준 (Definition of Done)
-- 모든 클래스명(`Member`, `Task`, `TaskStatus`)과 속성·관계명(`name`, `email`, `title`, `status`, `assignee`, `assignedTo`)이 `ontology/domains/task.ttl`과 일치할 것
-- 모든 비즈니스 규칙 및 제약 조건에 대한 검증 동작이 테스트로 확인될 것
+- 모든 클래스명·속성명·관계명이 `ontology/domains/daily-apple-image.ttl`과 정확히 일치할 것
+- `scripts/generate_apple_image.py` 실행 시 `/Users/han/Downloads/apple_YYYYMMDD.png` 파일이 정상 생성되고 `logs/apple_generator.log`에 실행 이력이 기록될 것
+- `~/Library/LaunchAgents/com.han.daily.apple.plist`가 생성 및 `launchctl`에 등록되어 매일 08:00 실행 스케줄이 활성화될 것
+- 변경 사항이 GitHub에 커밋 및 푸시될 것
