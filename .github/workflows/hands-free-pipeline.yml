@@ -1,23 +1,18 @@
-name: Hands-Free Ontology to Execution
+name: Hands-Free Ontology Validation & Merge
 
 on:
   pull_request:
     paths:
       - 'ontology/**'
       - 'tasks/**'
-  push:
-    branches: [ main ]
-    paths:
-      - 'tasks/current-task.md'
+      - 'src/**'
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
-  # 1단계: Antigravity가 올린 온톨로지 자동 검증 및 자동 머지
   validate-and-automerge:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,20 +35,3 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh pr merge ${{ github.event.pull_request.number }} --auto --squash
-
-  # 2단계: main에 온톨로지와 태스크가 반영되면 Claude 자동 실행
-  claude-auto-execute:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Run Claude Code Headless
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          direct_prompt: |
-            CLAUDE.md의 규칙을 엄격히 준수하여 tasks/current-task.md의 작업을 수행해 줘.
-            모든 네이밍과 구조는 ontology/ 폴더의 최신 정의를 따라야 한다.
-            작업 완료 후 새 브랜치에 커밋하고 Pull Request를 생성해 줘.
