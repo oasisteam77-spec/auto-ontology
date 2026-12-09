@@ -1,0 +1,11 @@
+@prefix ex: <http://example.org/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:CoreOntology a owl:Ontology ;
+    rdfs:label "Core Ontology"@en ;
+    rdfs:comment "프로젝트의 최상위 공통 온톨로지 정의"@ko .
+
+ex:Entity a owl:Class ;
+    rdfs:label "Entity"@en ;
+    rdfs:comment "모든 도메인 개념의 최상위 클래스"@ko .
